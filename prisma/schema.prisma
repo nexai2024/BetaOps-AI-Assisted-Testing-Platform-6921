@@ -1,0 +1,406 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  avatar    String?
+  role      UserRole @default(TESTER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  ownedProjects     Project[]       @relation("ProjectOwner")
+  projectMembers    ProjectMember[]
+  testCaseInstances TestCaseInstance[]
+  auditEvents       AuditEvent[]
+  notifications     Notification[]
+  betaTesters       BetaTester[]
+
+  @@map("users")
+}
+
+model Project {
+  id                String            @id @default(cuid())
+  name              String
+  description       String?
+  repositories      String[]          // JSON array of repo URLs
+  environments      String[]          // JSON array of env names
+  regulatoryRegime  RegulatoryRegime?
+  riskLevel         RiskLevel         @default(LOW)
+  releaseSchedule   String?           // cron expression
+  complianceMode    Boolean           @default(false)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  // Relations
+  owner            User                @relation("ProjectOwner", fields: [ownerId], references: [id])
+  ownerId          String
+  members          ProjectMember[]
+  features         Feature[]
+  testArtifacts    TestArtifact[]
+  testPlans        TestPlan[]
+  testCycles       TestCycle[]
+  issueLinks       IssueLink[]
+  betaTesters      BetaTester[]
+  auditEvents      AuditEvent[]
+  notifications    Notification[]
+  attachments      Attachment[]
+  qualityGates     QualityGate[]
+  notificationRules NotificationRule[]
+
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  role      ProjectRole @default(TESTER)
+  joinedAt  DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+model Feature {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  tags        String[] // JSON array
+  parentId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId     String
+  parent        Feature?       @relation("FeatureHierarchy", fields: [parentId], references: [id])
+  children      Feature[]      @relation("FeatureHierarchy")
+  testArtifacts TestArtifact[] @relation("FeatureTestArtifacts")
+
+  @@map("features")
+}
+
+model TestArtifact {
+  id          String           @id @default(cuid())
+  type        TestArtifactType
+  title       String
+  content     String           // JSON content
+  source      ArtifactSource   @default(MANUAL)
+  metadata    String?          // JSON metadata
+  version     Int              @default(1)
+  isLocked    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId         String
+  features          Feature[]          @relation("FeatureTestArtifacts")
+  testCaseInstances TestCaseInstance[]
+
+  @@map("test_artifacts")
+}
+
+model TestPlan {
+  id               String   @id @default(cuid())
+  name             String
+  description      String?
+  template         String?  // Template name or custom JSON
+  requiredSignoffs String[] // JSON array of required roles
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId  String
+  testCycles TestCycle[]
+
+  @@map("test_plans")
+}
+
+model TestCycle {
+  id          String           @id @default(cuid())
+  name        String
+  version     String?
+  branch      String?
+  commitSha   String?
+  status      TestCycleStatus  @default(PLANNED)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  testPlan          TestPlan           @relation(fields: [testPlanId], references: [id], onDelete: Cascade)
+  testPlanId        String
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId         String
+  testCaseInstances TestCaseInstance[]
+
+  @@map("test_cycles")
+}
+
+model TestCaseInstance {
+  id           String              @id @default(cuid())
+  status       TestCaseStatus      @default(TODO)
+  environment  String?
+  evidence     String?             // JSON array of evidence objects
+  notes        String?
+  signedBy     String?
+  signedAt     DateTime?
+  executedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  // Relations
+  testCycle     TestCycle    @relation(fields: [testCycleId], references: [id], onDelete: Cascade)
+  testCycleId   String
+  testArtifact  TestArtifact @relation(fields: [testArtifactId], references: [id])
+  testArtifactId String
+  assignee      User?        @relation(fields: [assigneeId], references: [id])
+  assigneeId    String?
+  issueLinks    IssueLink[]
+
+  @@map("test_case_instances")
+}
+
+model IssueLink {
+  id               String           @id @default(cuid())
+  githubIssueUrl   String
+  githubIssueId    String
+  status           IssueLinkStatus  @default(OPEN)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  // Relations
+  project            Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId          String
+  testCaseInstance   TestCaseInstance @relation(fields: [testCaseInstanceId], references: [id], onDelete: Cascade)
+  testCaseInstanceId String
+
+  @@unique([githubIssueId, projectId])
+  @@map("issue_links")
+}
+
+model BetaTester {
+  id                 String    @id @default(cuid())
+  externalEmail      String?
+  ndaAcceptedAt      DateTime?
+  reliabilityScore   Float     @default(0.0)
+  inviteToken        String?   @unique
+  inviteExpiresAt    DateTime?
+  lastActiveAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  user      User?   @relation(fields: [userId], references: [id])
+  userId    String?
+
+  @@unique([projectId, externalEmail])
+  @@unique([projectId, userId])
+  @@map("beta_testers")
+}
+
+model Attachment {
+  id         String         @id @default(cuid())
+  filename   String
+  url        String
+  mimeType   String
+  size       Int
+  ownerType  AttachmentType
+  ownerId    String
+  redaction  String?        // JSON redaction metadata
+  createdAt  DateTime       @default(now())
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  @@map("attachments")
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  action    String
+  payload   String   // JSON payload
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  actor     User    @relation(fields: [actorId], references: [id])
+  actorId   String
+
+  @@map("audit_events")
+}
+
+model QualityGate {
+  id           String            @id @default(cuid())
+  name         String
+  environment  String
+  gateType     QualityGateType
+  threshold    Float
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  @@map("quality_gates")
+}
+
+model NotificationRule {
+  id        String              @id @default(cuid())
+  event     NotificationEvent
+  channel   NotificationChannel
+  target    String              // email, webhook URL, etc.
+  isActive  Boolean             @default(true)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+
+  @@map("notification_rules")
+}
+
+model Notification {
+  id        String             @id @default(cuid())
+  type      NotificationEvent
+  title     String
+  message   String
+  isRead    Boolean            @default(false)
+  createdAt DateTime           @default(now())
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  @@map("notifications")
+}
+
+// Enums
+enum UserRole {
+  ADMIN
+  OWNER
+  MAINTAINER
+  TESTER
+}
+
+enum ProjectRole {
+  OWNER
+  MAINTAINER
+  TESTER
+  EXTERNAL_TESTER
+}
+
+enum RegulatoryRegime {
+  HIPAA
+  PCI_DSS
+  GDPR
+  SOX
+  FDA
+  CUSTOM
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TestArtifactType {
+  USER_STORY
+  TEST_CASE
+  TEST_CHARTER
+  ACCEPTANCE_CRITERIA
+  CHECKLIST
+}
+
+enum ArtifactSource {
+  AI
+  MANUAL
+  TEMPLATE
+}
+
+enum TestCycleStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TestCaseStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  PASSED
+  FAILED
+  SKIPPED
+}
+
+enum IssueLinkStatus {
+  OPEN
+  CLOSED
+  RESOLVED
+}
+
+enum AttachmentType {
+  TEST_CASE_INSTANCE
+  AUDIT_EVENT
+  PROJECT
+}
+
+enum QualityGateType {
+  PASS_RATE
+  CRITICAL_PASS_RATE
+  PERFORMANCE
+  SECURITY
+  ACCESSIBILITY
+}
+
+enum NotificationEvent {
+  CYCLE_STARTED
+  CYCLE_COMPLETED
+  TEST_FAILED
+  GATE_FAILED
+  ISSUE_CREATED
+  ISSUE_RESOLVED
+  RELEASE_READY
+}
+
+enum NotificationChannel {
+  EMAIL
+  SLACK
+  TEAMS
+  WEBHOOK
+}

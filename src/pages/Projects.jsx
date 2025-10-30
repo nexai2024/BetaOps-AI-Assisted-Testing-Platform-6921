@@ -1,0 +1,273 @@
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import * as FiIcons from 'react-icons/fi';
+import SafeIcon from '../common/SafeIcon';
+
+const { 
+  FiPlus, FiSearch, FiFilter, FiMoreHorizontal, FiGitBranch,
+  FiUsers, FiActivity, FiShield, FiAlertTriangle, FiCheckCircle
+} = FiIcons;
+
+const Projects = () => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterBy, setFilterBy] = useState('all');
+
+  // Mock data - in real app, this would come from API
+  const projects = [
+    {
+      id: '1',
+      name: 'TodoApp SPA',
+      description: 'Simple task management application for productivity',
+      repositories: ['https://github.com/company/todoapp'],
+      regulatoryRegime: null,
+      riskLevel: 'low',
+      complianceMode: false,
+      environments: ['development', 'staging', 'production'],
+      activeTesters: 8,
+      passRate: 92,
+      lastActivity: '2 hours ago',
+      status: 'active',
+      createdAt: '2024-01-15',
+    },
+    {
+      id: '2',
+      name: 'MedRecord Portal',
+      description: 'HIPAA-compliant patient record management system',
+      repositories: ['https://github.com/company/medrecord-portal'],
+      regulatoryRegime: 'HIPAA',
+      riskLevel: 'high',
+      complianceMode: true,
+      environments: ['staging', 'production'],
+      activeTesters: 12,
+      passRate: 78,
+      lastActivity: '5 hours ago',
+      status: 'active',
+      createdAt: '2024-01-10',
+    },
+    {
+      id: '3',
+      name: 'E-commerce Dashboard',
+      description: 'Analytics dashboard for online retail operations',
+      repositories: ['https://github.com/company/ecommerce-dashboard'],
+      regulatoryRegime: 'PCI_DSS',
+      riskLevel: 'medium',
+      complianceMode: true,
+      environments: ['development', 'staging', 'production'],
+      activeTesters: 6,
+      passRate: 95,
+      lastActivity: '1 day ago',
+      status: 'completed',
+      createdAt: '2024-01-05',
+    },
+  ];
+
+  const filteredProjects = projects.filter(project => {
+    const matchesSearch = project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         project.description.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesFilter = filterBy === 'all' || 
+                         (filterBy === 'active' && project.status === 'active') ||
+                         (filterBy === 'compliance' && project.complianceMode) ||
+                         (filterBy === 'high-risk' && project.riskLevel === 'high');
+    
+    return matchesSearch && matchesFilter;
+  });
+
+  const getRiskColor = (riskLevel) => {
+    switch (riskLevel) {
+      case 'high': return 'bg-red-100 text-red-800';
+      case 'medium': return 'bg-yellow-100 text-yellow-800';
+      case 'low': return 'bg-blue-100 text-blue-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getPassRateColor = (passRate) => {
+    if (passRate >= 90) return 'text-green-600';
+    if (passRate >= 70) return 'text-yellow-600';
+    return 'text-red-600';
+  };
+
+  return (
+    <div className="px-4 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Projects</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              Manage your applications under test and their configurations
+            </p>
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+          >
+            <SafeIcon icon={FiPlus} className="mr-2 h-4 w-4" />
+            New Project
+          </motion.button>
+        </div>
+      </div>
+
+      {/* Search and Filters */}
+      <div className="mb-6 flex flex-col sm:flex-row gap-4">
+        <div className="flex-1">
+          <div className="relative">
+            <SafeIcon icon={FiSearch} className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search projects..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+        <div className="flex items-center space-x-4">
+          <select
+            value={filterBy}
+            onChange={(e) => setFilterBy(e.target.value)}
+            className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+            <option value="all">All Projects</option>
+            <option value="active">Active</option>
+            <option value="compliance">Compliance Mode</option>
+            <option value="high-risk">High Risk</option>
+          </select>
+          <button className="p-2 text-gray-400 hover:text-gray-600 border border-gray-300 rounded-lg">
+            <SafeIcon icon={FiFilter} className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Projects Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        {filteredProjects.map((project, index) => (
+          <motion.div
+            key={project.id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: index * 0.1 }}
+            className="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow"
+          >
+            <div className="p-6">
+              {/* Header */}
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <Link
+                    to={`/projects/${project.id}`}
+                    className="text-lg font-semibold text-gray-900 hover:text-blue-600 transition-colors"
+                  >
+                    {project.name}
+                  </Link>
+                  <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+                    {project.description}
+                  </p>
+                </div>
+                <button className="text-gray-400 hover:text-gray-600">
+                  <SafeIcon icon={FiMoreHorizontal} className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Badges */}
+              <div className="flex flex-wrap gap-2 mb-4">
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                    project.status === 'active'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-gray-100 text-gray-800'
+                  }`}
+                >
+                  {project.status}
+                </span>
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRiskColor(project.riskLevel)}`}
+                >
+                  {project.riskLevel} risk
+                </span>
+                {project.regulatoryRegime && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                    <SafeIcon icon={FiShield} className="mr-1 h-3 w-3" />
+                    {project.regulatoryRegime}
+                  </span>
+                )}
+                {project.complianceMode && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                    Compliance Mode
+                  </span>
+                )}
+              </div>
+
+              {/* Stats */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center text-gray-600">
+                    <SafeIcon icon={FiGitBranch} className="mr-2 h-4 w-4" />
+                    {project.repositories.length} repo{project.repositories.length !== 1 ? 's' : ''}
+                  </div>
+                  <div className="flex items-center text-gray-600">
+                    <SafeIcon icon={FiUsers} className="mr-2 h-4 w-4" />
+                    {project.activeTesters} testers
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center text-gray-600">
+                    <SafeIcon icon={FiActivity} className="mr-2 h-4 w-4" />
+                    {project.environments.length} environments
+                  </div>
+                  <div className={`flex items-center font-medium ${getPassRateColor(project.passRate)}`}>
+                    <SafeIcon 
+                      icon={project.passRate >= 90 ? FiCheckCircle : project.passRate >= 70 ? FiActivity : FiAlertTriangle} 
+                      className="mr-2 h-4 w-4" 
+                    />
+                    {project.passRate}% pass rate
+                  </div>
+                </div>
+
+                {/* Pass Rate Bar */}
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full ${
+                      project.passRate >= 90
+                        ? 'bg-green-600'
+                        : project.passRate >= 70
+                        ? 'bg-yellow-600'
+                        : 'bg-red-600'
+                    }`}
+                    style={{ width: `${project.passRate}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="mt-4 pt-4 border-t border-gray-200">
+                <p className="text-xs text-gray-500">
+                  Last activity: {project.lastActivity}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+
+      {filteredProjects.length === 0 && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="text-center py-12"
+        >
+          <SafeIcon icon={FiSearch} className="mx-auto h-12 w-12 text-gray-400" />
+          <h3 className="mt-2 text-sm font-medium text-gray-900">No projects found</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Try adjusting your search or filter criteria.
+          </p>
+        </motion.div>
+      )}
+    </div>
+  );
+};
+
+export default Projects;
