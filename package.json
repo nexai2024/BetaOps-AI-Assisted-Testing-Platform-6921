@@ -14,7 +14,7 @@
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
-    "test": "jest",
+    "test": "NODE_OPTIONS=\"--experimental-vm-modules\" NODE_ENV=test jest",
     "test:e2e": "playwright test",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down"
