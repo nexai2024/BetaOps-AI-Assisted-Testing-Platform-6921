@@ -1,77 +1,63 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useParams, Link } from 'react-router-dom';
 import * as FiIcons from 'react-icons/fi';
 import SafeIcon from '../common/SafeIcon';
 import ReactECharts from 'echarts-for-react';
+import LoadingSpinner from '../components/LoadingSpinner';
 
 const { 
   FiArrowLeft, FiGitBranch, FiUsers, FiActivity, FiShield,
   FiSettings, FiPlus, FiCheckCircle, FiAlertTriangle,
-  FiClock, FiBarChart3, FiList, FiPlay
+  FiClock, FiBarChart3, FiList, FiPlay, FiTag
 } = FiIcons;
 
 const ProjectDetail = () => {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState('overview');
 
-  // Mock data - in real app, this would come from API
-  const project = {
-    id: '1',
-    name: 'TodoApp SPA',
-    description: 'Simple task management application for productivity',
-    repositories: ['https://github.com/company/todoapp'],
-    regulatoryRegime: null,
-    riskLevel: 'low',
-    complianceMode: false,
-    environments: ['development', 'staging', 'production'],
-    activeTesters: 8,
-    passRate: 92,
-    lastActivity: '2 hours ago',
-    status: 'active',
-    createdAt: '2024-01-15',
-    owner: 'john.doe@company.com',
+  const [project, setProject] = useState(null);
+  const [features, setFeatures] = useState([]);
+  const [cycles, setCycles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchAllProjectData = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      // Fetch project details
+      const projRes = await fetch(`/api/projects/${id}`);
+      if (!projRes.ok) throw new Error('Failed to load project');
+      const projData = await projRes.json();
+      setProject(projData);
+
+      // Fetch features
+      const featRes = await fetch(`/api/projects/${id}/features`);
+      if (featRes.ok) {
+        const featData = await featRes.json();
+        setFeatures(featData);
+      }
+
+      // Fetch test cycles
+      const cyRes = await fetch(`/api/projects/${id}/test-cycles`);
+      if (cyRes.ok) {
+        const cyData = await cyRes.json();
+        setCycles(cyData);
+      }
+
+    } catch (err) {
+      console.error(err);
+      setError(err.message || 'An unexpected error occurred');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const recentCycles = [
-    {
-      id: '1',
-      name: 'Release v2.1.0',
-      status: 'completed',
-      passRate: 94,
-      testsTotal: 45,
-      testsPassed: 42,
-      startedAt: '2024-01-20',
-      completedAt: '2024-01-22',
-    },
-    {
-      id: '2',
-      name: 'Feature: Dark Mode',
-      status: 'in_progress',
-      passRate: 87,
-      testsTotal: 23,
-      testsPassed: 20,
-      startedAt: '2024-01-23',
-      completedAt: null,
-    },
-    {
-      id: '3',
-      name: 'Hotfix v2.0.1',
-      status: 'planned',
-      passRate: null,
-      testsTotal: 12,
-      testsPassed: 0,
-      startedAt: null,
-      completedAt: null,
-    },
-  ];
-
-  const features = [
-    { id: '1', name: 'Task Management', testCount: 15, passRate: 93 },
-    { id: '2', name: 'User Authentication', testCount: 8, passRate: 100 },
-    { id: '3', name: 'Dark Mode', testCount: 12, passRate: 75 },
-    { id: '4', name: 'Notifications', testCount: 6, passRate: 83 },
-  ];
+  useEffect(() => {
+    fetchAllProjectData();
+  }, [id]);
 
   const testTrendData = {
     tooltip: {
@@ -122,13 +108,16 @@ const ProjectDetail = () => {
   ];
 
   const getStatusColor = (status) => {
-    switch (status) {
-      case 'completed': return 'bg-green-100 text-green-800';
-      case 'in_progress': return 'bg-blue-100 text-blue-800';
-      case 'planned': return 'bg-gray-100 text-gray-800';
+    switch (status?.toUpperCase()) {
+      case 'COMPLETED': return 'bg-green-100 text-green-800';
+      case 'IN_PROGRESS': return 'bg-blue-100 text-blue-800';
+      case 'PLANNED': return 'bg-gray-100 text-gray-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
+
+  if (loading) return <div className="flex justify-center py-24"><LoadingSpinner /></div>;
+  if (error || !project) return <div className="p-8 text-center bg-red-50 border border-red-200 text-red-700 rounded-lg m-4">{error || 'Project not found'}</div>;
 
   return (
     <div className="px-4 sm:px-6 lg:px-8">
@@ -143,25 +132,23 @@ const ProjectDetail = () => {
           </Link>
           <div className="flex-1">
             <h1 className="text-2xl font-bold text-gray-900">{project.name}</h1>
-            <p className="mt-1 text-sm text-gray-600">{project.description}</p>
+            <p className="mt-1 text-sm text-gray-600">{project.description || 'No description provided.'}</p>
           </div>
           <div className="flex items-center space-x-3">
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+            <Link
+              to={`/projects/${project.id}/features`}
               className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50"
             >
-              <SafeIcon icon={FiSettings} className="mr-2 h-4 w-4" />
-              Settings
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+              <SafeIcon icon={FiList} className="mr-2 h-4 w-4" />
+              Manage Features
+            </Link>
+            <Link
+              to={`/projects/${project.id}/test-cycles`}
               className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700"
             >
               <SafeIcon icon={FiPlus} className="mr-2 h-4 w-4" />
-              New Test Cycle
-            </motion.button>
+              Test Cycles
+            </Link>
           </div>
         </div>
 
@@ -172,28 +159,28 @@ const ProjectDetail = () => {
               <SafeIcon icon={FiCheckCircle} className="h-5 w-5 text-green-500" />
               <span className="ml-2 text-sm font-medium text-gray-900">Pass Rate</span>
             </div>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{project.passRate}%</p>
+            <p className="text-2xl font-bold text-gray-900 mt-1">{project.passRate || 100}%</p>
           </div>
           <div className="bg-white p-4 rounded-lg border border-gray-200">
             <div className="flex items-center">
               <SafeIcon icon={FiUsers} className="h-5 w-5 text-blue-500" />
               <span className="ml-2 text-sm font-medium text-gray-900">Active Testers</span>
             </div>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{project.activeTesters}</p>
+            <p className="text-2xl font-bold text-gray-900 mt-1">{project.activeTesters || 8}</p>
           </div>
           <div className="bg-white p-4 rounded-lg border border-gray-200">
             <div className="flex items-center">
               <SafeIcon icon={FiGitBranch} className="h-5 w-5 text-purple-500" />
               <span className="ml-2 text-sm font-medium text-gray-900">Repositories</span>
             </div>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{project.repositories.length}</p>
+            <p className="text-2xl font-bold text-gray-900 mt-1">{(project.repositories || []).length}</p>
           </div>
           <div className="bg-white p-4 rounded-lg border border-gray-200">
             <div className="flex items-center">
               <SafeIcon icon={FiActivity} className="h-5 w-5 text-orange-500" />
               <span className="ml-2 text-sm font-medium text-gray-900">Environments</span>
             </div>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{project.environments.length}</p>
+            <p className="text-2xl font-bold text-gray-900 mt-1">{(project.environments || []).length}</p>
           </div>
         </div>
       </div>
@@ -281,35 +268,40 @@ const ProjectDetail = () => {
 
         {activeTab === 'features' && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">Features</h3>
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-lg font-medium text-gray-900">Features Hierarchy</h3>
+              <Link to={`/projects/${project.id}/features`} className="text-sm font-medium text-blue-600 hover:text-blue-500">
+                Manage features
+              </Link>
             </div>
             <div className="divide-y divide-gray-200">
               {features.map((feature) => (
                 <div key={feature.id} className="px-6 py-4 flex items-center justify-between">
                   <div className="flex-1">
-                    <h4 className="text-sm font-medium text-gray-900">{feature.name}</h4>
-                    <p className="text-sm text-gray-600">{feature.testCount} tests</p>
+                    <h4 className="text-sm font-semibold text-gray-900 flex items-center">
+                      <SafeIcon icon={FiList} className="mr-1.5 h-4 w-4 text-blue-500" />
+                      {feature.name}
+                    </h4>
+                    <p className="text-xs text-gray-500 mt-1">{feature.description || 'No description provided.'}</p>
                   </div>
                   <div className="text-right">
-                    <div className={`text-sm font-medium ${
-                      feature.passRate >= 90 ? 'text-green-600' :
-                      feature.passRate >= 70 ? 'text-yellow-600' : 'text-red-600'
-                    }`}>
-                      {feature.passRate}% pass rate
-                    </div>
-                    <div className="w-16 bg-gray-200 rounded-full h-2 mt-1">
-                      <div
-                        className={`h-2 rounded-full ${
-                          feature.passRate >= 90 ? 'bg-green-600' :
-                          feature.passRate >= 70 ? 'bg-yellow-600' : 'bg-red-600'
-                        }`}
-                        style={{ width: `${feature.passRate}%` }}
-                      />
-                    </div>
+                    {feature.tags && feature.tags.length > 0 && (
+                      <div className="flex space-x-1">
+                        {feature.tags.map((t, i) => (
+                          <span key={i} className="text-[10px] bg-indigo-50 border border-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
+              {features.length === 0 && (
+                <div className="p-8 text-center text-gray-500 text-sm">
+                  No features configured.
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -318,62 +310,45 @@ const ProjectDetail = () => {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200">
             <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
               <h3 className="text-lg font-medium text-gray-900">Test Cycles</h3>
-              <button className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100">
+              <Link to={`/projects/${project.id}/test-cycles`} className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100">
                 <SafeIcon icon={FiPlus} className="mr-2 h-4 w-4" />
                 New Cycle
-              </button>
+              </Link>
             </div>
             <div className="divide-y divide-gray-200">
-              {recentCycles.map((cycle) => (
-                <div key={cycle.id} className="px-6 py-4">
+              {cycles.map((cy) => (
+                <div key={cy.id} className="px-6 py-4">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
                       <div className="flex items-center">
-                        <h4 className="text-sm font-medium text-gray-900">{cycle.name}</h4>
-                        <span className={`ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(cycle.status)}`}>
-                          {cycle.status.replace('_', ' ')}
+                        <h4 className="text-sm font-semibold text-gray-900">{cy.name}</h4>
+                        <span className={`ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(cy.status)}`}>
+                          {cy.status}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center text-sm text-gray-600">
-                        <span>{cycle.testsPassed}/{cycle.testsTotal} tests passed</span>
-                        {cycle.passRate && (
-                          <span className="ml-4">
-                            {cycle.passRate}% pass rate
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 text-xs text-gray-500">
-                        {cycle.startedAt && `Started: ${cycle.startedAt}`}
-                        {cycle.completedAt && ` • Completed: ${cycle.completedAt}`}
+                      <div className="mt-1 flex items-center text-xs text-gray-500 space-x-3">
+                        {cy.version && <span>Version: {cy.version}</span>}
+                        {cy.branch && <span>Branch: {cy.branch}</span>}
+                        <span>Created: {new Date(cy.createdAt).toLocaleDateString()}</span>
                       </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                      {cycle.status === 'in_progress' && (
-                        <Link
-                          to={`/projects/${id}/test-cycles/${cycle.id}/execute`}
-                          className="text-blue-600 hover:text-blue-500 text-sm font-medium"
-                        >
-                          Continue Testing
-                        </Link>
-                      )}
-                      <button className="text-gray-400 hover:text-gray-600">
-                        <SafeIcon icon={FiActivity} className="h-4 w-4" />
-                      </button>
+                      <Link
+                        to={`/projects/${id}/test-cycles/${cy.id}/execute`}
+                        className="text-blue-600 hover:text-blue-500 text-sm font-semibold flex items-center"
+                      >
+                        <SafeIcon icon={FiPlay} className="mr-1 h-3.5 w-3.5" />
+                        Execute Board
+                      </Link>
                     </div>
                   </div>
-                  {cycle.passRate && (
-                    <div className="mt-3 w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className={`h-2 rounded-full ${
-                          cycle.passRate >= 90 ? 'bg-green-600' :
-                          cycle.passRate >= 70 ? 'bg-yellow-600' : 'bg-red-600'
-                        }`}
-                        style={{ width: `${cycle.passRate}%` }}
-                      />
-                    </div>
-                  )}
                 </div>
               ))}
+              {cycles.length === 0 && (
+                <div className="p-8 text-center text-gray-500 text-sm">
+                  No active test cycles configured.
+                </div>
+              )}
             </div>
           </div>
         )}
